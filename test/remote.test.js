@@ -8,7 +8,7 @@ const http = require('http'); const https = require('https'); const net = requir
 const assert = require('assert');
 const drivers = require('../lib/drivers');
 const { iscp, iscpRead } = require('../lib/drivers/avr');
-const got = []; // everything the fakes received
+let sonyInputs = true; const got = []; // everything the fakes received
 const TLS = { key: fs.readFileSync(path.join(__dirname, 'fixtures/key.pem')), cert: fs.readFileSync(path.join(__dirname, 'fixtures/cert.pem')) };
 
 const listen = (srv, host, port) => new Promise((r) => srv.listen(port, host, () => r(srv)));
@@ -76,12 +76,13 @@ function wsAttach(server, onSocket) {
   S.push(lgSrv);
   // Sony: REST + IRCC with PSK 0000
   S.push(await web('127.0.0.30', 80, async (q, r) => { const b = await body(q); r.setHeader('Content-Type', 'application/json');
-    if (q.url === '/sony/IRCC') { got.push('sony ircc ' + b.match(/<IRCCCode>([^<]+)/)[1] + ' psk=' + q.headers['x-auth-psk']); return r.end(); }
+    if (q.url === '/sony/IRCC') { got.push('sony ircc ' + b.match(/<IRCCCode>([^<]+)/)[1] + ' psk=' + q.headers['x-auth-psk']); if (q.headers['x-auth-psk'] !== '0000' && q.headers.cookie !== 'auth=abc123') r.statusCode = 403; return r.end(); }
     const j = JSON.parse(b || '{}'); got.push('sony ' + j.method);
     if (j.method === 'actRegister') { if (q.headers.authorization !== 'Basic ' + Buffer.from(':4321').toString('base64')) { r.statusCode = 401; return r.end(JSON.stringify({ error: [401, 'Unauthorized'] })); } r.setHeader('Set-Cookie', 'auth=abc123; Path=/sony/; Max-Age=1209600'); return r.end(JSON.stringify({ result: [] })); }
     const R = { getInterfaceInformation: [{ productCategory: 'tv', productName: 'BRAVIA', modelName: 'XR-65A95L', serverName: '' }], getRemoteControllerInfo: [{}, [{ name: 'VolumeUp', value: 'AAAAAQAAAAEAAAASAw==' }, { name: 'Confirm', value: 'AAAAAQAAAAEAAABlAw==' }]],
       getCurrentExternalInputsStatus: [[{ uri: 'extInput:hdmi?port=1', title: 'HDMI 1', label: 'Sky Q' }]], getPowerStatus: [{ status: 'active' }] };
-    if (j.method === 'getCurrentExternalInputsStatus' && q.headers['x-auth-psk'] !== '0000' && q.headers.cookie !== 'auth=abc123') return r.end(JSON.stringify({ error: [403, 'Forbidden'] }));
+    if (j.method === 'getCurrentExternalInputsStatus' && !sonyInputs) return r.end(JSON.stringify({ error: [500, 'Internal'] })); // KD-85XF8596
+    if (j.method === 'getSystemInformation' && q.headers['x-auth-psk'] !== '0000' && q.headers.cookie !== 'auth=abc123') return r.end(JSON.stringify({ error: [403, 'Forbidden'] }));
     r.end(JSON.stringify({ result: R[j.method] || [] })); }));
 
   // ── discovery ──
@@ -112,7 +113,8 @@ function wsAttach(server, onSocket) {
   await drivers.BY_ID.lg.pair(D('127.0.0.29')); assert.strictEqual(D('127.0.0.29').auth.clientKey, 'abc123'); assert.strictEqual(D('127.0.0.29').model, 'OLED65C3'); assert.strictEqual(D('127.0.0.29').inputs[1][1], 'Apple TV');
   await send('127.0.0.29', 'volup'); await send('127.0.0.29', 'up'); await send('127.0.0.29', 'input:HDMI_2');
   assert.ok(got.includes('lg ssap://audio/volumeUp') && got.includes('lg pointer name:UP') && got.includes('lg ssap://tv/switchInput'));
-  await assert.rejects(drivers.BY_ID.sony.pair(D('127.0.0.30'), { psk: '9999' }), /not accepted/);
+  sonyInputs = false; await assert.rejects(drivers.BY_ID.sony.pair(D('127.0.0.30'), { psk: '9999' }), /not accepted/); assert.ok(!D('127.0.0.30').auth, 'a refused key is not kept'); sonyInputs = true;
+  D('127.0.0.30').auth = { psk: 'old' }; await assert.rejects(send('127.0.0.30', 'volup'), /wants pairing/); assert.ok(!drivers.caps(D('127.0.0.30')).paired);
   await drivers.BY_ID.sony.pair(D('127.0.0.30'), { psk: '0000' }); assert.strictEqual(D('127.0.0.30').inputs[0][1], 'Sky Q');
   await send('127.0.0.30', 'volup'); assert.ok(got.includes('sony ircc AAAAAQAAAAEAAAASAw== psk=0000'));
   // PIN route: the TV shows a PIN, a wrong one is refused, the right one gives a cookie that then controls the TV
