@@ -22,7 +22,7 @@ A browser can't open the TCP connection a Sky box needs, so a bridge on site alw
 
 ## v2.5.0 (2026-12-23)
 - Sony TVs: pair with a PIN shown on the TV as well as with the Pre-Shared Key. Press **Show a PIN on the TV**, type the 4 digits, press Pair.
-  For a TV with a dead remote and no known key. Tested against the simulated TV only, not yet on a real one.
+  For a TV with a dead remote and no known key. Used on a real KD-85XF8596 (2026-12-23).
 
 ## v2.4.2 (2026-11-25)
 - The shared Sonor project bar replaces the toolbar's own project list (projects with a Network Map plan marked "network plan"). Offline on site the plain picker takes over.
