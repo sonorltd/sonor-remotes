@@ -1,6 +1,6 @@
-# APP - Remotes (sonor-remotes) · v2.4.2
+# APP - Remotes (sonor-remotes) · v2.5.0
 
-> Current version: 2.4.2 (2026-11-25). One constant per surface: `APP_VERSION` in public/index.html, `VERSION` in server.js. The Android app (`APP - Android Apps/remotes`, id stays `uk.co.sonor.skyremote`) carries the same number in `versionName`.
+> Current version: 2.5.0 (2026-12-23: Sony TVs also pair with a PIN shown on the TV, for when no key is set and its own remote is dead). One constant per surface: `APP_VERSION` in public/index.html, `VERSION` in server.js. The Android app (`APP - Android Apps/remotes`, id stays `uk.co.sonor.skyremote`) carries the same number in `versionName`.
 
 IP remotes for the AV kit on a site network (Sky, AVRs, TVs, projectors, Sonos…), with Control4 setup checklists and known issues per device. Renamed from Sky Remote 2026-11-24; Hub / registry key stays `sky-remote`. Detail: README.md.
 

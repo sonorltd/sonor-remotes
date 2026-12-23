@@ -13,7 +13,7 @@ const path = require('path');
 
 const drivers = require('./lib/drivers');
 
-const VERSION = '2.4.1';
+const VERSION = '2.5.0';
 const PORT = Number(process.env.PORT || 8049);
 const DATA = path.join(__dirname, 'remote.json');
 const LEGACY = path.join(__dirname, 'boxes.json');
@@ -87,7 +87,7 @@ const actions = {
   pair: async ({ ip, ...data } = {}) => {
     const d = find(ip); if (!d) return [404, { error: 'Unknown device' }];
     if (!drv(d).pair) return [400, { error: 'This device does not need pairing' }];
-    try { await drv(d).pair(d, data); d.needsPair = false; save(db); changed(); return [200, { device: pub(d) }]; }
+    try { await drv(d).pair(d, data); d.needsPair = !!d.pinPending; save(db); changed(); return [200, { device: pub(d) }]; }
     catch (e) { save(db); return [502, { error: e.message }]; }
   },
 

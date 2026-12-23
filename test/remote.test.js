@@ -78,9 +78,10 @@ function wsAttach(server, onSocket) {
   S.push(await web('127.0.0.30', 80, async (q, r) => { const b = await body(q); r.setHeader('Content-Type', 'application/json');
     if (q.url === '/sony/IRCC') { got.push('sony ircc ' + b.match(/<IRCCCode>([^<]+)/)[1] + ' psk=' + q.headers['x-auth-psk']); return r.end(); }
     const j = JSON.parse(b || '{}'); got.push('sony ' + j.method);
+    if (j.method === 'actRegister') { if (q.headers.authorization !== 'Basic ' + Buffer.from(':4321').toString('base64')) { r.statusCode = 401; return r.end(JSON.stringify({ error: [401, 'Unauthorized'] })); } r.setHeader('Set-Cookie', 'auth=abc123; Path=/sony/; Max-Age=1209600'); return r.end(JSON.stringify({ result: [] })); }
     const R = { getInterfaceInformation: [{ productCategory: 'tv', productName: 'BRAVIA', modelName: 'XR-65A95L', serverName: '' }], getRemoteControllerInfo: [{}, [{ name: 'VolumeUp', value: 'AAAAAQAAAAEAAAASAw==' }, { name: 'Confirm', value: 'AAAAAQAAAAEAAABlAw==' }]],
       getCurrentExternalInputsStatus: [[{ uri: 'extInput:hdmi?port=1', title: 'HDMI 1', label: 'Sky Q' }]], getPowerStatus: [{ status: 'active' }] };
-    if (j.method === 'getCurrentExternalInputsStatus' && q.headers['x-auth-psk'] !== '0000') return r.end(JSON.stringify({ error: [403, 'Forbidden'] }));
+    if (j.method === 'getCurrentExternalInputsStatus' && q.headers['x-auth-psk'] !== '0000' && q.headers.cookie !== 'auth=abc123') return r.end(JSON.stringify({ error: [403, 'Forbidden'] }));
     r.end(JSON.stringify({ result: R[j.method] || [] })); }));
 
   // ── discovery ──
@@ -114,6 +115,12 @@ function wsAttach(server, onSocket) {
   await assert.rejects(drivers.BY_ID.sony.pair(D('127.0.0.30'), { psk: '9999' }), /not accepted/);
   await drivers.BY_ID.sony.pair(D('127.0.0.30'), { psk: '0000' }); assert.strictEqual(D('127.0.0.30').inputs[0][1], 'Sky Q');
   await send('127.0.0.30', 'volup'); assert.ok(got.includes('sony ircc AAAAAQAAAAEAAAASAw== psk=0000'));
+  // PIN route: the TV shows a PIN, a wrong one is refused, the right one gives a cookie that then controls the TV
+  const tv = D('127.0.0.30'); await drivers.BY_ID.sony.pair(tv, { startPin: true }); assert.ok(tv.pinPending && !tv.auth && drivers.caps(tv).pairField === 'PIN shown on the TV');
+  await assert.rejects(drivers.BY_ID.sony.pair(tv, { psk: '12' }), /4-digit/);
+  await assert.rejects(drivers.BY_ID.sony.pair(tv, { psk: '9999' }), /PIN was not accepted/);
+  await drivers.BY_ID.sony.pair(tv, { psk: '4321' }); assert.strictEqual(tv.auth.cookie, 'auth=abc123'); assert.ok(!tv.pinPending && drivers.caps(tv).paired);
+  await send('127.0.0.30', 'volup'); assert.ok(got.includes('sony ircc AAAAAQAAAAEAAAASAw== psk=undefined'));
   console.log('control ok:', got.length, 'messages checked');
   S.forEach((s) => s.close()); process.exit(0);
 })().catch((e) => { console.error(e); console.error(got.slice(-15).join('\n')); process.exit(1); });

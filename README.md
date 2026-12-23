@@ -1,4 +1,4 @@
-# Remotes (Sonor) · v2.4.2
+# Remotes (Sonor) · v2.5.0
 
 Finds controllable AV kit on the site network (Sky, Denon / Marantz, Yamaha, Onkyo / Pioneer, LG, Samsung, Sony, Roku, Sonos,
 PJLink and JVC projectors) and gives each one a remote with only the buttons it supports. Opens on **Discovered**: every device
@@ -16,6 +16,10 @@ Two ways to use the same page:
 
 A browser can't open the TCP connection a Sky box needs, so a bridge on site always does the actual talking.
 
+
+## v2.5.0 (2026-12-23)
+- Sony TVs: pair with a PIN shown on the TV as well as with the Pre-Shared Key. Press **Show a PIN on the TV**, type the 4 digits, press Pair.
+  For a TV with a dead remote and no known key. Tested against the simulated TV only, not yet on a real one.
 
 ## v2.4.2 (2026-11-25)
 - The shared Sonor project bar replaces the toolbar's own project list (projects with a Network Map plan marked "network plan"). Offline on site the plain picker takes over.
